@@ -1,0 +1,91 @@
+# The gate sweep, on every push and pull request.
+#
+# It installs the same toolchain a developer installs locally and then calls
+# `tools/preflight.ps1` - the identical command, not a second definition of the gates.
+# A CI job that re-implements the checks drifts from the local sweep within a month, and
+# then "green locally" stops meaning anything.
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+# The pipeline only reads the repository.
+permissions:
+  contents: read
+
+# A newer push to the same ref supersedes the previous run.
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  gates:
+    name: Gate sweep
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          # The secret scan below walks the whole history, not just the tip. The
+          # repository is small enough that carrying it costs nothing.
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Python tooling
+        run: python -m pip install --disable-pip-version-check ruff==0.17.6
+
+      # Downloaded by pinned version from the canonical release rather than taken from a
+      # third-party action: the artefact is then the same on every run, and a missing
+      # tool fails here instead of making a gate look skipped.
+      - name: Install gitleaks
+        env:
+          GITLEAKS_VERSION: 8.30.1
+        run: |
+          set -euo pipefail
+          base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
+          curl -fsSL -o gitleaks.tar.gz "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          if curl -fsSL -o checksums.txt "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"; then
+            grep 'linux_x64.tar.gz' checksums.txt | sha256sum -c -
+          else
+            echo "::warning::gitleaks checksums file was not published for this release"
+          fi
+          tar -xzf gitleaks.tar.gz gitleaks
+          sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
+
+      - name: Install actionlint
+        env:
+          ACTIONLINT_VERSION: 1.7.12
+        run: |
+          set -euo pipefail
+          base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
+          curl -fsSL -o actionlint.tar.gz "${base}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          tar -xzf actionlint.tar.gz actionlint
+          sudo install -m 0755 actionlint /usr/local/bin/actionlint
+
+      # The lockfile is committed, so a dependency cannot change under a green run.
+      - name: Install web tooling
+        if: hashFiles('package-lock.json') != ''
+        run: npm ci --no-audit --no-fund
+
+      - name: Gate sweep
+        run: pwsh -NoProfile -File tools/preflight.ps1 -Summary
+
+      # The sweep writes its ledger on failure too, so the verdict is readable even when
+      # the step above stops the job.
+      - name: Ledger
+        if: always()
+        run: cat reports/last_gate_summary.txt || true

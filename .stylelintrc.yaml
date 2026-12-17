@@ -1,0 +1,25 @@
+# Stylelint for the Wikidot theme CSS.
+#
+# `scpwiki/sigma` - the theme this repository's work has to sit beside - lints with the
+# standard config, so a rule that fails here fails there too. The `overrides` at the end
+# exist because Wikidot CSS is not a standalone stylesheet: it targets the selectors the
+# wiki engine emits, and a few of them are not class-hooks a project owns.
+extends: stylelint-config-standard
+
+rules:
+  # Wikidot composes themes by pasting `@import url(...)` at the top of a page, and the
+  # engine resolves those URLs, not a bundler. A local-file import rule would reject the
+  # only form that works.
+  import-notation: url
+
+overrides:
+  - files:
+      - "src/**/*.css"
+    rules:
+      # The wiki's own markup emits `#page-content`, `#main-content`, `#header` and
+      # friends; they are not ids this project invents and it cannot retire them.
+      selector-id-pattern: null
+      # Sigma and the older themes both use `.scp-image-block` style names, and the
+      # ecosystem convention is lowercase-hyphenated already; the standard pattern is
+      # stricter than the engine's own class names.
+      selector-class-pattern: null

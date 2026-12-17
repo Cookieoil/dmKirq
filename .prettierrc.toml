@@ -1,0 +1,10 @@
+# Prettier. CSS in a Wikidot theme is read far more often than it is written - a
+# contributor diffs it against the live page - so the formatting is fixed here instead of
+# argued about in review. Widths match the 100-column prose convention in `.agents/`.
+printWidth = 100
+tabWidth = 2
+useTabs = false
+endOfLine = "lf"
+trailingComma = "all"
+semi = true
+singleQuote = false

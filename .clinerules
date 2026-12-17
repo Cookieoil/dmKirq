@@ -1,0 +1,54 @@
+# Repository rules for Cline
+
+The always-loaded steering cost is paid every turn, so this file is the operational core:
+how to finish a task, the gates, and the shell rules. `AGENTS.md` is the canonical repo doc
+(architecture, Wikidot conventions); `.agents/` holds the recipes and runbooks, read only
+when their branch fires. Do not restate a rule that lives in one of those - point at it.
+
+## Finish a task
+
+1. `pwsh -File tools/preflight.ps1` and fix every red gate at its root cause.
+2. `pwsh -File tools/verify_done.ps1 -Strict` must print `VERIFIED`. The pre-commit hook
+   enforces the `-Staged` form, so a commit cannot carry bytes the ledger never judged; a
+   WIP commit takes `SKIP_VERIFY=1` and owes the full sweep before the PR.
+3. `git status --short` - confirm every staged path is intentional. Never commit `reports/`
+   or `.env.local`.
+4. Commit one logical change. `gh pr create` for anything that touches the production wiki.
+
+## Gates (never commit past a red one; fix the cause, do not weaken the gate)
+
+`pwsh -File tools/preflight.ps1 -Summary` prints one line per gate, in this order:
+
+1. Python lint (`ruff`, defect rules only - `tools/ruff.toml`)
+2. Python tests (`tools/tests`, standard library `unittest`)
+3. Doc links (every path `AGENTS.md`, `.clinerules` and `.agents/` name must exist)
+4. Env safety (`.env.local` ignored by git; `.env.example` carries no secret)
+5. Secret scan (`gitleaks`, whole history)
+6. Web lint (`stylelint` + `prettier` over `src/`; reports "no web sources yet" while empty)
+7. Workflow lint (`actionlint`)
+
+`-Fast` leaves 5-7 out, so a subset sweep can never satisfy `-Strict`. Every run writes
+`reports/last_gate_summary.txt`; a missing tool is a FAIL, never a silent skip.
+
+## Shell (Windows, PowerShell 7)
+
+- A shell call gets 30 s. Anything longer goes through
+  `pwsh -File tools/bg_run.ps1 -Run tools/preflight.ps1 -ScriptArgs '-Summary'`, then the
+  numbered poll line it prints. Never hand-roll a `Start-Sleep` loop, and never repeat the
+  same poll call - a harness stops a turn that repeats itself five times.
+- `-Command 'npm install'` detaches a raw command line; prefer `-Run` with `-ScriptArgs`
+  when the command contains quotes.
+- The PATH and detached-run gotchas are in `.agents/runbooks/windows-terminal.md`.
+
+## Wikidot work
+
+- Production is read-only by default. Sandbox first, always: `tools/wikidot_guard.py`
+  refuses a write to `scp-vn.wikidot.com` unless the in-call flag and `WIKIDOT_PROD_WRITE=1`
+  are both present. `.agents/runbooks/wikidot-safety.md` has the workflow and the rollback.
+- Credentials live only in `.env.local` (gitignored). Never paste one into a doc, a test
+  fixture, a workflow or a commit message.
+
+## Long sessions
+
+- At most 2-3 files or ~40k characters per turn, in every phase. Take a line range rather
+  than re-opening a whole file, and never re-read a path a summary already lists.

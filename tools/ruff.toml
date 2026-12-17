@@ -1,0 +1,29 @@
+# Ruff configuration for the Python tooling in tools/.
+#
+# The scripts here are gate scripts: their output is read as evidence, so the rules
+# selected below are the ones that catch a defect rather than a matter of taste - an
+# undefined name, an unused import, an implicit string concatenation (a missing comma),
+# a `subprocess.run` whose exit code is never inspected, a blind `except Exception`.
+#
+# Style rules are out of scope: churning a formatter over a gate script does not make a
+# single verdict more correct. The selected set sits at zero findings - keep it there,
+# and fix a new finding at the source instead of adding an ignore.
+
+target-version = "py39"
+
+[lint]
+select = [
+    "E4",  # import errors
+    "E7",  # statement errors - a bare except, an assignment to a literal
+    "E9",  # runtime errors - the file cannot even be executed
+    "F",   # pyflakes: undefined names, unused imports and variables
+    "ISC", # implicit string concatenation
+    "EXE", # a shebang that is not on the first line, so it is never honoured
+    "PLW", # pylint warnings, including subprocess.run without an explicit check
+    "BLE", # a blind `except Exception`
+]
+
+[lint.per-file-ignores]
+# The unit tests assert on internals and shadow names to prove a guard fires; the
+# pytest-style asserts are the assertion mechanism, not a swallowed error.
+"tests/*" = ["PLW"]

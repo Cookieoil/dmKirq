@@ -1,0 +1,22 @@
+{
+  "name": "dmkirq",
+  "version": "0.1.0",
+  "private": true,
+  "description": "SCP-VN Wikidot themes, components and userscripts, plus the tooling that keeps them honest.",
+  "license": "CC-BY-SA-3.0",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/Cookieoil/dmKirq"
+  },
+  "scripts": {
+    "lint": "npm run lint:css && npm run lint:format",
+    "lint:css": "stylelint \"src/**/*.css\"",
+    "lint:format": "prettier --check \"src/**/*.{css,js,mjs,html}\"",
+    "fix": "stylelint --fix \"src/**/*.css\" && prettier --write \"src/**/*.{css,js,mjs,html}\""
+  },
+  "devDependencies": {
+    "prettier": "^3.3.3",
+    "stylelint": "^16.8.2",
+    "stylelint-config-standard": "^36.0.1"
+  }
+}

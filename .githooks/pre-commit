@@ -1,0 +1,100 @@
+#!/bin/sh
+# Fast local back-pressure: the sub-second checks only, so a mechanical mistake (a ruff
+# defect, a broken steering-doc path, a credential in the staged bytes) is caught before
+# it enters history. The full sweep stays in tools/preflight.ps1 and CI; this hook is the
+# cheap first line, not a replacement for them.
+#
+# Enable once per clone: git config core.hooksPath .githooks
+set -eu
+
+fail=0
+
+# Resolve a Python interpreter (the same three the Windows runbook falls back through).
+PY=""
+for cand in python python3 py; do
+    if command -v "$cand" >/dev/null 2>&1; then PY="$cand"; break; fi
+done
+
+# 1. Refuse scratch, generated or editor-temp files nobody meant to commit.
+git diff --cached --name-only --diff-filter=ACM | while IFS= read -r f; do
+    case "$f" in
+        reports/*|*~|*.log|*.err|*.TMP|*.tmp)
+            echo "pre-commit: refusing to commit scratch file: $f" >&2
+            exit 1
+            ;;
+        node_modules/*|*__pycache__/*|HANDOFF.md|PLAN.md)
+            echo "pre-commit: refusing to commit tool or session state: $f" >&2
+            exit 1
+            ;;
+    esac
+done || fail=1
+
+# 1b. The credential file must never be staged, whatever .gitignore says. A `.env.local`
+#     added with `git add -f` is the one path where an ignore file is not a guarantee.
+if git diff --cached --name-only --diff-filter=ACM | grep -qxF '.env.local'; then
+    echo "pre-commit: .env.local is staged. It holds a live Wikidot login - unstage it." >&2
+    fail=1
+fi
+
+if [ -n "$PY" ]; then
+    # 2. Python lint: defect rules only (see tools/ruff.toml).
+    if command -v ruff >/dev/null 2>&1; then
+        if ! ruff check tools/ --config tools/ruff.toml >/dev/null; then
+            echo "pre-commit: ruff found defects. Run: ruff check tools/ --config tools/ruff.toml" >&2
+            fail=1
+        fi
+    else
+        echo "pre-commit: ruff is not installed; the Python lint is CI's job this time" >&2
+    fi
+
+    # 3. The unit tests behind the guard and the doc gate. They are seconds, and they are
+    #    the only proof that the interlock still blocks.
+    if ! "$PY" -m unittest discover -s tools/tests >/dev/null 2>&1; then
+        echo "pre-commit: tools/tests failed. Run: python -m unittest discover -s tools/tests" >&2
+        fail=1
+    fi
+
+    # 4. Steering docs: a path they name must still exist.
+    if ! "$PY" tools/doc_links.py >/dev/null 2>&1; then
+        echo "pre-commit: a steering document names a path that is gone. Run: python tools/doc_links.py" >&2
+        fail=1
+    fi
+
+    # 5. Credential hygiene: .env.local ignored, .env.example still empty.
+    if ! "$PY" tools/wikidot_guard.py --verify-ignored >/dev/null 2>&1; then
+        echo "pre-commit: credential-hygiene gate failed. Run: python tools/wikidot_guard.py --verify-ignored" >&2
+        fail=1
+    fi
+else
+    echo "pre-commit: python not found; skipping the lint, tests, docs and env checks" >&2
+fi
+
+# 6. Secret scan of what is actually staged - a login pasted into a fixture is a live
+#    credential the moment it is committed, and git history then keeps it. Only when
+#    gitleaks is installed: a missing local tool is CI's job, not a block here.
+if command -v gitleaks >/dev/null 2>&1; then
+    if ! gitleaks git --staged --no-banner --redact >/dev/null 2>&1; then
+        echo "pre-commit: gitleaks found a secret in the staged changes. Run: gitleaks git --staged --no-banner --redact" >&2
+        fail=1
+    fi
+fi
+
+# 7. The stop gate: the commit may not carry bytes the recorded sweep never judged.
+#    `-Staged` so a scratch file left in the tree does not block a commit it is not part
+#    of. A deliberate WIP commit takes SKIP_VERIFY=1 and owes the full sweep before the PR.
+if [ "${SKIP_VERIFY:-0}" != "1" ]; then
+    if command -v pwsh >/dev/null 2>&1; then
+        if ! pwsh -NoProfile -File tools/verify_done.ps1 -Staged >/dev/null 2>&1; then
+            echo "pre-commit: no recorded sweep proves this commit. Run: pwsh -File tools/preflight.ps1" >&2
+            echo "             (then retry; SKIP_VERIFY=1 makes a WIP commit and owes the sweep before the PR)" >&2
+            fail=1
+        fi
+    else
+        echo "pre-commit: pwsh not found; the stop gate did not run" >&2
+    fi
+fi
+
+if [ "$fail" -ne 0 ]; then
+    echo "pre-commit: refused." >&2
+    exit 1
+fi

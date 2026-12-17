@@ -1,0 +1,38 @@
+# Credentials. `.env.local` holds the Wikidot logins for the sandbox and (rarely) the
+# production site; it must never enter history. The belt-and-braces patterns below keep
+# `git add .` from picking up a variant nobody remembered to name.
+.env
+.env.*
+!.env.example
+*.keystore
+*.p12
+*.pfx
+*.pem
+*.key
+
+# Gate evidence. `reports/` is written by tools/preflight.ps1 on every run and is
+# regenerated, never reviewed; committing it would hand the next reader a stale ledger.
+reports/
+
+# Python tooling leftovers.
+__pycache__/
+*.pyc
+.ruff_cache/
+.venv/
+
+# Node tooling: the lockfile is committed, the installed tree and build output are not.
+node_modules/
+dist/
+.npm/
+
+# OS / editor scratch.
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
+*~
+*.TMP
+
+# Session state: rewritten every session, orients the next one, never published.
+/HANDOFF.md
+/PLAN.md

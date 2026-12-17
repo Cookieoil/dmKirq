@@ -1,0 +1,53 @@
+# gitleaks configuration.
+#
+# The default ruleset is the whole of the policy here, plus one rule and one allowlist.
+# This is a public repository that talks to a Wikidot site, so the only secret it will ever
+# hold is a login - and every login must fail the scan.
+#
+# `minVersion` is pinned to the version CI installs rather than left open: an older
+# gitleaks could read this file differently, and a secret scan that silently changes its
+# own rules is precisely the failure it exists to prevent - so refusing to run is the
+# honest outcome.
+
+minVersion = "8.30.1"
+
+[extend]
+useDefault = true
+
+# A Wikidot login has no key format gitleaks can recognise: no prefix, no fixed length, no
+# entropy - a password can be `scpfvn`. The default ruleset keys on entropy and therefore
+# misses it, so the name shape this repository's own `.env.example` documents gets a rule.
+#
+# The qualifier segment is not optional decoration. The first draft of this rule was
+# `\bwikidot[_\- ]?pass\b`, which cannot match `WIKIDOT_PROD_PASS` - the exact name the
+# tooling reads - so it matched nothing at all and the secret scan reported a clean tree
+# over a planted credential. Verified by planting one; the pattern below matches it.
+#
+# `secretGroup` makes the reported secret the *value*, not the whole `NAME=value` line,
+# which is what lets the allowlist below name a fake value precisely.
+#
+# The separators are `[ \t]`, never `\s`. A `\s*` after the `=` crossed the line break and
+# captured the *next* line as the secret: `.env.example` (where every value is blank) was
+# reported as carrying `WIKIDOT_PROD_WRITE=0`, and the unit-test fixtures reported their
+# neighbouring lines. A rule that matches across lines turns a blank template into a finding.
+[[rules]]
+id = "wikidot-credential"
+description = "Wikidot account password committed to the tree"
+regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z]{2,10}[_\- ])?pass(?:word|wd)?\b[ \t]*[:=][ \t]*['"]?([^\s'"#]{4,})'''
+secretGroup = 1
+
+# Two unit-test fixtures have to look like a credential to prove the guard parses one:
+# `tools/tests/test_wikidot_guard.py` writes `WIKIDOT_SANDBOX_PASS=hunter2\n` into a
+# throwaway file, so the captured value carries the literal `\n` of the Python source -
+# and a test that reproduces that fixture writes it with one more escaping level again.
+# One entry covers an escape tail of any depth (`\\+n`), which keeps the allowlist from
+# growing a line every time a test mentions the fixture.
+#
+# The allowlist is keyed on the *value* and nothing else, so a real password committed to
+# the same file - or anywhere else - still fails the scan. A `paths` entry here would
+# instead excuse the whole file, which is how an allowlist quietly becomes a hole.
+[[allowlists]]
+description = "unit-test fixture values that exist to exercise the credential guard"
+regexTarget = "secret"
+regexes = ['''^hunter2\\+n$''', '''^hunter2$''', '''^correct-horse-battery$''']
+
