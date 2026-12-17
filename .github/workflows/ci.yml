@@ -51,19 +51,22 @@ jobs:
       # Downloaded by pinned version from the canonical release rather than taken from a
       # third-party action: the artefact is then the same on every run, and a missing
       # tool fails here instead of making a gate look skipped.
+      #
+      # The asset keeps its published filename because `sha256sum -c` verifies the file
+      # *named in the checksum line*. Saving it as `gitleaks.tar.gz` made the check look
+      # for a file that did not exist and failed the job - the whole step was red on the
+      # first push for that reason alone.
       - name: Install gitleaks
         env:
           GITLEAKS_VERSION: 8.30.1
         run: |
           set -euo pipefail
           base="https://github.com/gitleaks/gitleaks/releases/download/v${GITLEAKS_VERSION}"
-          curl -fsSL -o gitleaks.tar.gz "${base}/gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
-          if curl -fsSL -o checksums.txt "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"; then
-            grep 'linux_x64.tar.gz' checksums.txt | sha256sum -c -
-          else
-            echo "::warning::gitleaks checksums file was not published for this release"
-          fi
-          tar -xzf gitleaks.tar.gz gitleaks
+          asset="gitleaks_${GITLEAKS_VERSION}_linux_x64.tar.gz"
+          curl -fsSL -o "$asset" "${base}/${asset}"
+          curl -fsSL -o checksums.txt "${base}/gitleaks_${GITLEAKS_VERSION}_checksums.txt"
+          grep " ${asset}$" checksums.txt | sha256sum -c -
+          tar -xzf "$asset" gitleaks
           sudo install -m 0755 gitleaks /usr/local/bin/gitleaks
 
       - name: Install actionlint
@@ -72,8 +75,11 @@ jobs:
         run: |
           set -euo pipefail
           base="https://github.com/rhysd/actionlint/releases/download/v${ACTIONLINT_VERSION}"
-          curl -fsSL -o actionlint.tar.gz "${base}/actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
-          tar -xzf actionlint.tar.gz actionlint
+          asset="actionlint_${ACTIONLINT_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$asset" "${base}/${asset}"
+          curl -fsSL -o checksums.txt "${base}/actionlint_${ACTIONLINT_VERSION}_checksums.txt"
+          grep " ${asset}$" checksums.txt | sha256sum -c -
+          tar -xzf "$asset" actionlint
           sudo install -m 0755 actionlint /usr/local/bin/actionlint
 
       # The lockfile is committed, so a dependency cannot change under a green run.
