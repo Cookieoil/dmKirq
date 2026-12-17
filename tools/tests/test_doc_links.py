@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Contract tests for tools/doc_links.py.
+﻿"""Contract tests for tools/doc_links.py.
 
 The gate only earns its keep if it fails on the shapes that actually rot and stays quiet
 on the shapes that only look like paths. Each case below is one of those shapes, taken

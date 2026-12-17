@@ -47,6 +47,14 @@ if [ -n "$PY" ]; then
         echo "pre-commit: ruff is not installed; the Python lint is CI's job this time" >&2
     fi
 
+    # 2b. The one ruff rule a Windows checkout cannot see: a shebang on a file git stores
+    #     as 100644. It reads the index, so it catches the mistake before it is published
+    #     instead of after CI has gone red.
+    if ! "$PY" tools/exec_bits.py >/dev/null 2>&1; then
+        echo "pre-commit: a file mode contradicts its shebang. Run: python tools/exec_bits.py" >&2
+        fail=1
+    fi
+
     # 3. The unit tests behind the guard and the doc gate. They are seconds, and they are
     #    the only proof that the interlock still blocks.
     if ! "$PY" -m unittest discover -s tools/tests >/dev/null 2>&1; then

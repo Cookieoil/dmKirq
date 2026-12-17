@@ -19,7 +19,8 @@ when their branch fires. Do not restate a rule that lives in one of those - poin
 
 `pwsh -File tools/preflight.ps1 -Summary` prints one line per gate, in this order:
 
-1. Python lint (`ruff`, defect rules only - `tools/ruff.toml`)
+1. Python lint (`ruff`, defect rules only - `tools/ruff.toml` - plus `tools/exec_bits.py`
+   for the file-mode rule `ruff` cannot see on Windows)
 2. Python tests (`tools/tests`, standard library `unittest`)
 3. Doc links (every path `AGENTS.md`, `.clinerules` and `.agents/` name must exist)
 4. Env safety (`.env.local` ignored by git; `.env.example` carries no secret)

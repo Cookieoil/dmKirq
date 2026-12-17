@@ -90,6 +90,13 @@ jobs:
       - name: Gate sweep
         run: pwsh -NoProfile -File tools/preflight.ps1 -Summary
 
+      # The stop gate is asserted on Linux too, because that is where its file-mode,
+      # line-ending and path-separator assumptions can differ from the machine the sweep
+      # was written on. A ledger the local run trusts and CI cannot re-derive is a ledger
+      # nobody should trust.
+      - name: Gate sweep proof
+        run: pwsh -NoProfile -File tools/verify_done.ps1 -Strict
+
       # The sweep writes its ledger on failure too, so the verdict is readable even when
       # the step above stops the job.
       - name: Ledger

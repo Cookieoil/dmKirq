@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Contract tests for tools/verify_done.ps1 - the stop gate.
+﻿"""Contract tests for tools/verify_done.ps1 - the stop gate.
 
 This gate is the only thing standing between "the sweep was green" and "the sweep was
 green over the bytes in this commit", and it has already failed open once: a ledger whose

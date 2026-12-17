@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Contract tests for the secret-scan rules in `.gitleaks.toml`.
+﻿"""Contract tests for the secret-scan rules in `.gitleaks.toml`.
 
 The rule this file guards was written, committed and green for two runs while matching
 nothing at all: `\\bwikidot[_\\- ]?pass\\b` cannot match `WIKIDOT_PROD_PASS`, the exact name

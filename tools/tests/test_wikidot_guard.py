@@ -1,5 +1,4 @@
-#!/usr/bin/env python3
-"""Contract tests for tools/wikidot_guard.py.
+﻿"""Contract tests for tools/wikidot_guard.py.
 
 The guard is the one piece of this repository that can stop a run from editing the live
 SCP-VN wiki, so its refusals are asserted, not assumed: every test below names a way the

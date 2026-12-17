@@ -153,6 +153,11 @@ if (-not (Test-Tool 'python')) {
     exit 1
 }
 
+# Two sub-checks, one gate. `ruff` covers the defect rules in tools/ruff.toml; `exec_bits`
+# covers the one of those rules a Windows checkout cannot see at all (a file mode), so the
+# local sweep is not blind to the failure that turns CI red.
+$lintProblems = @()
+
 if (Test-Tool 'ruff') {
     $ruffArgs = @('check', 'tools/')
     if (Test-Path -LiteralPath (Join-Path $repoRoot 'tools/ruff.toml')) {
@@ -160,12 +165,17 @@ if (Test-Tool 'ruff') {
     }
     if ($Fix) { $ruffArgs += '--fix' }
     $ruff = Invoke-Native -Name 'Python lint' -Command (@('ruff') + $ruffArgs)
-    if ($ruff.Code -eq 0) { Add-Result 'Python lint' 'PASS' '' }
-    else { Add-Result 'Python lint' 'FAIL' $ruff.Output }
+    if ($ruff.Code -ne 0) { $lintProblems += $ruff.Output }
 }
 else {
-    Add-Result 'Python lint' 'FAIL' 'ruff is not installed (pip install ruff); the gate refuses to skip quietly'
+    $lintProblems += 'ruff is not installed (pip install ruff); the gate refuses to skip quietly'
 }
+
+$bits = Invoke-Native -Name 'Exec bits' -Command @('python', 'tools/exec_bits.py')
+if ($bits.Code -ne 0) { $lintProblems += $bits.Output }
+
+if ($lintProblems.Count -eq 0) { Add-Result 'Python lint' 'PASS' '' }
+else { Add-Result 'Python lint' 'FAIL' ($lintProblems -join "`n") }
 
 # --- Gate 2: Python tests -------------------------------------------------------------
 $tests = Invoke-Native -Name 'Python tests' -Command @('python', '-m', 'unittest', 'discover', '-s', 'tools/tests')
