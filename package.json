@@ -10,9 +10,9 @@
   },
   "scripts": {
     "lint": "npm run lint:css && npm run lint:format",
-    "lint:css": "stylelint \"src/**/*.css\"",
-    "lint:format": "prettier --check \"src/**/*.{css,js,mjs,html}\"",
-    "fix": "stylelint --fix \"src/**/*.css\" && prettier --write \"src/**/*.{css,js,mjs,html}\""
+    "lint:css": "stylelint --allow-empty-input \"src/**/*.css\"",
+    "lint:format": "prettier --check --no-error-on-unmatched-pattern \"src/**/*.{css,js,mjs,html}\"",
+    "fix": "stylelint --fix --allow-empty-input \"src/**/*.css\" && prettier --write --no-error-on-unmatched-pattern \"src/**/*.{css,js,mjs,html}\""
   },
   "devDependencies": {
     "prettier": "^3.3.3",

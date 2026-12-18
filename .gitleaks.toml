@@ -30,10 +30,30 @@ useDefault = true
 # captured the *next* line as the secret: `.env.example` (where every value is blank) was
 # reported as carrying `WIKIDOT_PROD_WRITE=0`, and the unit-test fixtures reported their
 # neighbouring lines. A rule that matches across lines turns a blank template into a finding.
+#
+# The value shape was too narrow in one direction and too broad in another, and the two
+# failures pull against each other. Forbidding whitespace inside the capture missed the one
+# form `tools/wikidot_guard.py` explicitly accepts - a quoted value with spaces, asserted in
+# tools/tests/test_wikidot_guard.py - and a missing optional quote before the separator
+# missed a JSON/dict key. Allowing whitespace to fix that then captured prose: the sentence
+# "`WIKIDOT_SANDBOX_PASS=` followed by another key" in a comment was reported as a
+# credential, because everything after the `=` up to the line end became the secret.
+#
+# So the value shape decides the rule. An unquoted value is one token - no leading quote, no
+# backtick, no `#` or `<` that opens a placeholder - which is what a committed dotenv line
+# looks like. A value with spaces has to be quoted on both ends, which is the only place a
+# space is legitimate. Two rules rather than one, because a single capture group cannot
+# carry two disjoint value shapes and RE2 has no branch reset.
 [[rules]]
 id = "wikidot-credential"
 description = "Wikidot account password committed to the tree"
-regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z]{2,10}[_\- ])?pass(?:word|wd)?\b[ \t]*[:=][ \t]*['"]?([^\s'"#]{4,})'''
+regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z]{2,10}[_\- ])?pass(?:word|wd)?\b[ \t]*[:=][ \t]*([^\s'"`#<>]{4,})'''
+secretGroup = 1
+
+[[rules]]
+id = "wikidot-credential-quoted"
+description = "Wikidot account password committed to the tree, quoted and containing spaces"
+regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z]{2,10}[_\- ])?pass(?:word|wd)?\b['"]?[ \t]*[:=][ \t]*["']([^"'\r\n]{4,})["']'''
 secretGroup = 1
 
 # Two unit-test fixtures have to look like a credential to prove the guard parses one:
@@ -43,11 +63,22 @@ secretGroup = 1
 # One entry covers an escape tail of any depth (`\\+n`), which keeps the allowlist from
 # growing a line every time a test mentions the fixture.
 #
+# The value-keyed entry below is the quoted-with-spaces fixture in
+# `tools/tests/test_wikidot_guard.py`, which exercises the env parser rather than this
+# scan. Only that exact sentence is excused. A sample a test asserts *detection* on is
+# assembled around the separator instead, so no allowlist entry ever covers a value the
+# scan is required to find.
+#
 # The allowlist is keyed on the *value* and nothing else, so a real password committed to
 # the same file - or anywhere else - still fails the scan. A `paths` entry here would
 # instead excuse the whole file, which is how an allowlist quietly becomes a hole.
 [[allowlists]]
 description = "unit-test fixture values that exist to exercise the credential guard"
 regexTarget = "secret"
-regexes = ['''^hunter2\\+n$''', '''^hunter2$''', '''^correct-horse-battery$''']
+regexes = [
+    '''^hunter2\\+n$''',
+    '''^hunter2$''',
+    '''^correct-horse-battery$''',
+    '''^a password with spaces$''',
+]
 

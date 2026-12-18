@@ -44,32 +44,6 @@ $requiredGates = @(
     'Workflow lint'
 )
 
-# State that lives beside the sources but is not a source change: the sweep writes
-# `reports/` itself, and the rest is tool state or a local credential file. A file under
-# one of these cannot invalidate a verdict it did not inform.
-$ignoredPaths = @(
-    '^reports/',
-    '^node_modules/',
-    '^dist/',
-    '^\.venv/',
-    '^__pycache__/',
-    '^\.ruff_cache/',
-    '^\.git/'
-)
-$ignoredNames = @('.env.local', 'HANDOFF.md', 'PLAN.md')
-
-function Test-IgnoredPath {
-    param([string]$Normalised)
-    foreach ($pattern in $ignoredPaths) {
-        if ($Normalised -match $pattern) { return $true }
-    }
-    $leaf = Split-Path -Leaf $Normalised
-    foreach ($name in $ignoredNames) {
-        if ($leaf -eq $name) { return $true }
-    }
-    return $false
-}
-
 function Invoke-Git {
     param([string[]]$Arguments)
     $lines = & git @Arguments 2>&1 | ForEach-Object { "$_" }

@@ -37,7 +37,16 @@ REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 ENV_FILE_NAME = ".env.local"
 EXAMPLE_FILE_NAME = ".env.example"
 
-SANDBOX_PATTERN = re.compile(r"^scp-sandbox-\d+\.wikidot\.com$")
+# The sandbox families this repository writes to. Verified live rather than assumed: the
+# Vietnamese branch keeps its drafts on wikis that are *not* named after the EN sandbox -
+# `theme:sus` on the live site includes `:scpvnsandbox3:theme:sus`, and
+# `scpvnsandbox.wikidot.com` ("Trang Chủ - Trang Nháp SCP-VN") and
+# `scp-vn-sandbox.wikidot.com` both resolve as SCP-VN draft wikis. Classifying those as
+# `unknown` refused the write to the exact place the sandbox-first rule sends the work.
+SANDBOX_PATTERNS = (
+    re.compile(r"^scp-sandbox-\d+\.wikidot\.com$"),
+    re.compile(r"^scp-?vn-?sandbox\d*\.wikidot\.com$"),
+)
 PRODUCTION_HOSTS = frozenset({"scp-vn.wikidot.com", "scp-wiki-vn.wikidot.com"})
 
 SANDBOX = "sandbox"
@@ -121,7 +130,7 @@ def classify_host(host: str) -> str:
     name = (host or "").strip().lower()
     if not name:
         return UNKNOWN
-    if SANDBOX_PATTERN.match(name):
+    if any(pattern.match(name) for pattern in SANDBOX_PATTERNS):
         return SANDBOX
     if name in PRODUCTION_HOSTS:
         return PRODUCTION

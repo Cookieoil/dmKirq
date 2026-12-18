@@ -1,4 +1,4 @@
-﻿"""Contract tests for tools/wikidot_guard.py.
+"""Contract tests for tools/wikidot_guard.py.
 
 The guard is the one piece of this repository that can stop a run from editing the live
 SCP-VN wiki, so its refusals are asserted, not assumed: every test below names a way the
@@ -29,6 +29,19 @@ class HostClassificationTest(unittest.TestCase):
             with self.subTest(host=host):
                 self.assertEqual(guard.classify_host(host), guard.SANDBOX)
 
+    def test_the_vietnamese_draft_wikis_are_sandboxes(self) -> None:
+        # Checked against the live sites: `theme:sus` includes `:scpvnsandbox3:theme:sus`,
+        # and both of the others serve a SCP-VN draft home page. They are not named after
+        # the EN sandbox, and calling them `unknown` blocked the sandbox-first workflow.
+        for host in (
+            "scpvnsandbox3.wikidot.com",
+            "scpvnsandbox.wikidot.com",
+            "scp-vn-sandbox.wikidot.com",
+            "scp-vn-sandbox3.wikidot.com",
+        ):
+            with self.subTest(host=host):
+                self.assertEqual(guard.classify_host(host), guard.SANDBOX)
+
     def test_production_hosts_are_production(self) -> None:
         for host in ("scp-vn.wikidot.com", "scp-wiki-vn.wikidot.com", " scp-vn.wikidot.com "):
             with self.subTest(host=host):
@@ -51,6 +64,8 @@ class HostClassificationTest(unittest.TestCase):
             "scp-sandbox-x.wikidot.com",
             "scp-sandbox-.wikidot.com",
             "scp-sandbox-3.wikidot.com.evil.example",
+            "scpvnsandbox3.wikidot.com.evil.example",
+            "scpvnsandboxevil.wikidot.com",
         ):
             with self.subTest(host=host):
                 self.assertEqual(guard.classify_host(host), guard.UNKNOWN)

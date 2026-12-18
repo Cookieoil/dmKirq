@@ -1,4 +1,4 @@
-﻿"""Contract tests for tools/verify_done.ps1 - the stop gate.
+"""Contract tests for tools/verify_done.ps1 - the stop gate.
 
 This gate is the only thing standing between "the sweep was green" and "the sweep was
 green over the bytes in this commit", and it has already failed open once: a ledger whose
@@ -129,6 +129,27 @@ class StopGateTest(unittest.TestCase):
     def test_a_changed_tree_is_refused(self) -> None:
         self.write_ledger()
         (self.root / "README.md").write_text("edited\n", encoding="utf-8")
+        code, output = self.run_gate("-Strict")
+        self.assertEqual(code, 1, output)
+        self.assertNotIn("VERIFIED", output)
+
+    def test_a_second_edit_to_an_already_dirty_file_is_refused(self) -> None:
+        # The shape that failed open, and the ordinary developer loop: the file is already
+        # dirty when the sweep runs, so a digest built from `git status` sees `M README.md`
+        # before and after and cannot tell that the bytes changed a second time.
+        (self.root / "README.md").write_text("edited before the sweep\n", encoding="utf-8")
+        self.write_ledger()
+        (self.root / "README.md").write_text("broken after the sweep\n", encoding="utf-8")
+        code, output = self.run_gate("-Strict")
+        self.assertEqual(code, 1, output)
+        self.assertNotIn("VERIFIED", output)
+
+    def test_an_untracked_file_whose_content_changes_is_refused(self) -> None:
+        # An untracked path is `?? notes.md` whatever it contains, so a path-shaped digest
+        # was blind to content inside it as well.
+        (self.root / "notes.md").write_text("first\n", encoding="utf-8")
+        self.write_ledger()
+        (self.root / "notes.md").write_text("second\n", encoding="utf-8")
         code, output = self.run_gate("-Strict")
         self.assertEqual(code, 1, output)
         self.assertNotIn("VERIFIED", output)

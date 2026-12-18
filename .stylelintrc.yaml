@@ -1,9 +1,11 @@
 # Stylelint for the Wikidot theme CSS.
 #
-# `scpwiki/sigma` - the theme this repository's work has to sit beside - lints with the
-# standard config, so a rule that fails here fails there too. The `overrides` at the end
-# exist because Wikidot CSS is not a standalone stylesheet: it targets the selectors the
-# wiki engine emits, and a few of them are not class-hooks a project owns.
+# `scpwiki/sigma` is the reference, not a neighbour to approximate: the live branch's own
+# page footer reads "Theme: Sigma-10 ... Nguồn: SCP Wiki", so a theme here has to pass the
+# rule set that theme is maintained under. The rules below are copied from sigma's
+# `.stylelintrc.yaml`, because a Wikidot theme is engine selectors plus deliberate
+# overrides - and a rule that fights a legitimate override rejects a theme that renders
+# correctly on the live site.
 extends: stylelint-config-standard
 
 rules:
@@ -11,6 +13,44 @@ rules:
   # engine resolves those URLs, not a bundler. A local-file import rule would reject the
   # only form that works.
   import-notation: url
+
+  max-nesting-depth: 2
+  no-unknown-animations: true
+
+  rule-empty-line-before:
+    - always
+    - except: ['after-single-line-comment', 'first-nested']
+
+  selector-type-case: lower
+  value-keyword-case: lower
+  font-family-name-quotes: always-where-recommended
+  color-function-notation: legacy
+  alpha-value-notation: number
+  custom-property-empty-line-before: never
+  media-feature-range-notation: prefix
+  declaration-empty-line-before: never
+
+  comment-empty-line-before:
+    - always
+    - except: ['first-nested']
+
+  comment-whitespace-inside: always
+  comment-word-disallowed-list: ['TODO', 'FIXME', 'XXX']
+
+  # Support underscore-prefixed kebab-case variable names, e.g. --_image-block-width
+  custom-property-pattern: '_?[a-z][a-z0-9\-]*[a-z]'
+
+  # Wikidot still serves readers on engines that need the prefixed form, and several
+  # themes in the ecosystem ship it deliberately.
+  property-no-vendor-prefix: null
+  value-no-vendor-prefix: null
+  at-rule-no-vendor-prefix: null
+
+  # A theme overrides the same selectors the engine emits, in the order the page needs
+  # them, so later rules legitimately carry lower specificity. sigma disables this for
+  # exactly that reason ("produces hundreds of incidents and would require significant
+  # refactoring"); enabling it here rejected every real Wikidot theme tried against it.
+  no-descending-specificity: null
 
 overrides:
   - files:

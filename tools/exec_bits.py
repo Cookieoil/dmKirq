@@ -10,6 +10,12 @@ the mistake dies on the turn it is made rather than after it is published.
 Both directions matter. A shebang on a file nobody can execute is a comment pretending to
 be a contract; an executable file with no shebang fails the moment it is run directly.
 
+The first bytes are the whole question, so a UTF-8 BOM is checked too. `.editorconfig`
+declares `charset = utf-8`, which is the no-BOM form, and a BOM is not cosmetic: it moves
+the shebang off offset zero, so the kernel and `sh` refuse the file, and TOML and strict
+JSON parsers reject it outright. It is invisible in every editor that wrote it - which is
+how four files in this repository carried one while every gate stayed green.
+
 Usage:
     python tools/exec_bits.py
 
@@ -26,6 +32,7 @@ import sys
 REPO_ROOT = pathlib.Path(__file__).resolve().parents[1]
 EXECUTABLE = "100755"
 SHEBANG = b"#!"
+BOM = b"\xef\xbb\xbf"
 
 
 def tracked_modes() -> list[tuple[str, str]]:
@@ -58,16 +65,21 @@ def main() -> int:
 
     problems: list[str] = []
     for mode, relative in entries:
-        shebang = False
         try:
             with (REPO_ROOT / relative).open("rb") as handle:
-                shebang = handle.readline().startswith(SHEBANG)
+                head = handle.read(4)
         except OSError:
             # A path the index names but this checkout does not hold (a sparse checkout,
             # a submodule pointer) is not a failure: it cannot be judged, and pretending
             # it passed would be the same silent skip this gate exists to prevent.
             problems.append(f"{relative}: in the index but missing from this checkout")
             continue
+        if head.startswith(BOM):
+            problems.append(
+                f"{relative}: starts with a UTF-8 BOM, which hides its first line from the loader"
+            )
+            continue
+        shebang = head.startswith(SHEBANG)
         if shebang and mode != EXECUTABLE:
             problems.append(f"{relative}: carries a shebang but git stores it as {mode}")
         elif mode == EXECUTABLE and not shebang:
@@ -77,8 +89,9 @@ def main() -> int:
         print(f"exec_bits: {problem}")
     if problems:
         print(
-            "exec_bits: fix with `git update-index --chmod=+x <path>`, or delete the shebang "
-            "from a file that is imported rather than run."
+            "exec_bits: fix a mode with `git update-index --chmod=+x <path>`, delete the "
+            "shebang from a file that is imported rather than run, or re-save a BOM-prefixed "
+            "file as UTF-8 without a BOM."
         )
         return 1
     print(f"exec_bits: {len(entries)} tracked file(s), every mode matches its first line")

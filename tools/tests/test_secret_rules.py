@@ -1,4 +1,4 @@
-﻿"""Contract tests for the secret-scan rules in `.gitleaks.toml`.
+"""Contract tests for the secret-scan rules in `.gitleaks.toml`.
 
 The rule this file guards was written, committed and green for two runs while matching
 nothing at all: `\\bwikidot[_\\- ]?pass\\b` cannot match `WIKIDOT_PROD_PASS`, the exact name
@@ -67,6 +67,24 @@ class SecretRuleTest(unittest.TestCase):
     def test_the_committed_test_fixtures_are_tolerated(self) -> None:
         code, output = self.scan("WIKIDOT_SANDBOX_PASS=hunter2\\n")
         self.assertEqual(code, 0, output)
+
+    def test_a_quoted_value_with_spaces_is_detected(self) -> None:
+        # `tools/wikidot_guard.py` accepts a quoted password with spaces - `parse_env_text`
+        # strips the quotes and keeps the spaces - so the scan has to see one. The earlier
+        # pattern forbade whitespace inside the value and reported a clean tree over it.
+        #
+        # The sample is assembled around the separator so the fixture never sits in the tree
+        # as `KEY=value`: a detection fixture written whole has to be allowlisted, and an
+        # allowlist entry for the very value a test relies on is how these tests once went
+        # green while proving nothing.
+        code, output = self.scan("WIKIDOT_PROD_PASS" + '="a quoted value with spaces"\n')
+        self.assertEqual(code, 1, output)
+
+    def test_a_quoted_key_is_detected(self) -> None:
+        # A value pasted into JSON or a Python dict keeps its quotes on the key, which the
+        # earlier pattern could not match at all. Assembled for the reason above.
+        code, output = self.scan('"WIKIDOT_PROD_PASS"' + ': "RealLookingValue2024"\n')
+        self.assertEqual(code, 1, output)
 
 
 if __name__ == "__main__":

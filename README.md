@@ -30,7 +30,7 @@ paragraph: it is a function with tests, and the tests assert the refusals.
 ```powershell
 git config core.hooksPath .githooks      # once per clone
 python -m pip install ruff               # the Python lint gate
-npm ci                                   # stylelint + prettier, only needed once src/ has CSS
+npm ci                                   # stylelint + prettier, once src/ holds web sources
 Copy-Item .env.example .env.local        # then fill in the sandbox login
 ```
 

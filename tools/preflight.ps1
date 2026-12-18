@@ -7,7 +7,7 @@
 #   pwsh -File tools/preflight.ps1              # every gate, then the ledger
 #   pwsh -File tools/preflight.ps1 -Summary     # one line per gate, failing detail after
 #   pwsh -File tools/preflight.ps1 -Fast        # inner loop: lint, tests, docs, env only
-#   pwsh -File tools/preflight.ps1 -Fix         # apply ruff --fix and stylelint --fix first
+#   pwsh -File tools/preflight.ps1 -Fix         # apply ruff --fix and the web `fix` script first
 #   pwsh -File tools/preflight.ps1 -Toolchain   # where each external tool resolves, then exit
 #
 # Exits 0 when every gate is green, 1 otherwise. `-Fast` deliberately leaves the secret
@@ -128,16 +128,16 @@ function Test-WebSources {
         A gate that always reports PASS on a repository with no CSS yet is the honest
         outcome only because the message says so: an empty verdict must never look like a
         stylelint pass over a theme nobody linted.
+
+        The roots match what `package.json` globs. Scanning a second root (`themes/`) made
+        the gate fire on files no lint target covered, and stylelint then died on
+        `NoFilesFoundError` - a red gate caused by a mismatch in the gate itself.
     #>
-    $roots = @((Join-Path $repoRoot 'src'), (Join-Path $repoRoot 'themes'))
+    $root = Join-Path $repoRoot 'src'
     $extensions = @('.css', '.js', '.mjs', '.html')
-    $found = @()
-    foreach ($root in $roots) {
-        if (-not (Test-Path -LiteralPath $root)) { continue }
-        $found += @(Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction SilentlyContinue |
-            Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() })
-    }
-    return $found
+    if (-not (Test-Path -LiteralPath $root)) { return @() }
+    return @(Get-ChildItem -LiteralPath $root -Recurse -File -ErrorAction SilentlyContinue |
+        Where-Object { $extensions -contains $_.Extension.ToLowerInvariant() })
 }
 
 
@@ -226,6 +226,12 @@ if (-not $Fast) {
         Add-Result 'Web lint' 'FAIL' 'npm is not on PATH; the CSS/JS gate cannot judge'
     }
     else {
+        # `-Fix` means here what it means for ruff: apply the deterministic fixes, then
+        # judge. The verdict is still the lint's, and a failed fix script leaves its log in
+        # reports/gates/ rather than being read as a pass.
+        if ($Fix) {
+            Invoke-Native -Name 'Web fix' -Command @('npm', 'run', '--silent', 'fix') | Out-Null
+        }
         $web = Invoke-Native -Name 'Web lint' -Command @('npm', 'run', '--silent', 'lint')
         if ($web.Code -eq 0) { Add-Result 'Web lint' 'PASS' '' }
         else { Add-Result 'Web lint' 'FAIL' $web.Output }

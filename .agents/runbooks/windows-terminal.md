@@ -41,9 +41,21 @@ reports `RUNNING`, `DONE (exit n)` or `STALLED`. `-Poll` exits 0 on `RUNNING` on
 harness reads a non-zero exit as a failed tool call, and a poll that read a live job is a
 read that succeeded.
 
+## `Out-File` writes a BOM
+
+Windows PowerShell 5.1 - which is what a harness shell usually is, even when `pwsh` is
+installed - writes a UTF-8 BOM for `Out-File -Encoding utf8` and for a `>` redirect. A commit
+message written that way keeps the BOM, and `git log` then shows it before the subject line.
+Python 3 and `pwsh` 7 write without one, so generate a file through either of those, or strip
+the first three bytes. `tools/exec_bits.py` refuses a BOM on a tracked file; a commit message
+is not a tracked file, which is why this paragraph exists.
+
 ## Line endings
 
-`.gitattributes` forces LF for everything except `.ps1`, `.bat` and `.cmd`. A hook checked
-out as CRLF fails with `#!/bin/sh\r: not found`, which reads like a missing interpreter
-rather than a line-ending problem. `git config core.autocrlf false` is the safe setting on
-this repository.
+`.gitattributes` forces LF for everything except `.ps1`, `.bat` and `.cmd`, so the bytes git
+stores are LF whatever a clone's system config says (`core.autocrlf` is `true` on a default
+Git for Windows install, and the sweep stays green with it). A checkout that writes CRLF into
+`.githooks/pre-commit` still *runs* on Git for Windows - verified, not assumed - but the same
+file under a POSIX shell fails with `#!/bin/sh\r: not found`, which reads like a missing
+interpreter rather than a line-ending problem. If that error ever appears, look at the first
+line of the file before hunting for a broken `sh`.
