@@ -38,6 +38,9 @@ class HostClassificationTest(unittest.TestCase):
             "scpvnsandbox.wikidot.com",
             "scp-vn-sandbox.wikidot.com",
             "scp-vn-sandbox3.wikidot.com",
+            # The hyphen before the number that the EN family trained everyone to expect.
+            "scp-vn-sandbox-3.wikidot.com",
+            "scpvnsandbox-3.wikidot.com",
         ):
             with self.subTest(host=host):
                 self.assertEqual(guard.classify_host(host), guard.SANDBOX)
@@ -66,6 +69,10 @@ class HostClassificationTest(unittest.TestCase):
             "scp-sandbox-3.wikidot.com.evil.example",
             "scpvnsandbox3.wikidot.com.evil.example",
             "scpvnsandboxevil.wikidot.com",
+            # A hyphen does not license a word: `sandboxx` and `sandboxes` are not sandboxes.
+            "scp-vn-sandboxx.wikidot.com",
+            "scpvnsandboxes.wikidot.com",
+            "scp-vn-sandbox-.wikidot.com",
         ):
             with self.subTest(host=host):
                 self.assertEqual(guard.classify_host(host), guard.UNKNOWN)

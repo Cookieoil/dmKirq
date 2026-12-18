@@ -42,18 +42,36 @@ useDefault = true
 # So the value shape decides the rule. An unquoted value is one token - no leading quote, no
 # backtick, no `#` or `<` that opens a placeholder - which is what a committed dotenv line
 # looks like. A value with spaces has to be quoted on both ends, which is the only place a
-# space is legitimate. Two rules rather than one, because a single capture group cannot
-# carry two disjoint value shapes and RE2 has no branch reset.
+# space is legitimate.
+#
+# Two lessons this rule set paid for, each a sample that passed the scan while carrying a
+# real credential:
+#
+#   * a password may contain the *other* quote. `PASS="don't-tell-anyone"` was reported clean,
+#     because one capture class forbade both quotes; the quoted form is therefore two rules,
+#     one per quote style (RE2 has no branch reset, so one group cannot carry two shapes).
+#   * the qualifier is not always plain letters. `WIKIDOT_SANDBOX3_PASS` and
+#     `WIKIDOT_VN_SANDBOX_PASS` - the names a repository that writes to `scpvnsandbox3` will
+#     eventually use - matched nothing, since the segment allowed only `[a-z]` and only once.
+#
+# `#` stays out of the *first* position only, so a placeholder or a comment is still ignored
+# while `PASS=ab#123456` is a finding.
 [[rules]]
 id = "wikidot-credential"
 description = "Wikidot account password committed to the tree"
-regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z]{2,10}[_\- ])?pass(?:word|wd)?\b[ \t]*[:=][ \t]*([^\s'"`#<>]{4,})'''
+regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z0-9]{2,10}[_\- ]){0,2}pass(?:word|wd)?\b[ \t]*[:=][ \t]*([^\s'"`<>#][^\s'"`<>]{3,})'''
 secretGroup = 1
 
 [[rules]]
-id = "wikidot-credential-quoted"
-description = "Wikidot account password committed to the tree, quoted and containing spaces"
-regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z]{2,10}[_\- ])?pass(?:word|wd)?\b['"]?[ \t]*[:=][ \t]*["']([^"'\r\n]{4,})["']'''
+id = "wikidot-credential-dquoted"
+description = "Wikidot account password committed to the tree, double-quoted with spaces"
+regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z0-9]{2,10}[_\- ]){0,2}pass(?:word|wd)?\b['"]?[ \t]*[:=][ \t]*"([^"\r\n]{4,})"'''
+secretGroup = 1
+
+[[rules]]
+id = "wikidot-credential-squoted"
+description = "Wikidot account password committed to the tree, single-quoted with spaces"
+regex = '''(?i)\b(?:wikidot|scpfvn)[_\- ]?(?:[a-z0-9]{2,10}[_\- ]){0,2}pass(?:word|wd)?\b['"]?[ \t]*[:=][ \t]*\x27([^\x27\r\n]{4,})\x27'''
 secretGroup = 1
 
 # Two unit-test fixtures have to look like a credential to prove the guard parses one:

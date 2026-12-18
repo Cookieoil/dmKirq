@@ -154,6 +154,25 @@ class StopGateTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
         self.assertNotIn("VERIFIED", output)
 
+    def test_a_vietnamese_untracked_file_whose_content_changes_is_refused(self) -> None:
+        # This is a Vietnamese wiki, and `git ls-files` C-quotes a non-ASCII path as
+        # `"b\303\240i.md"` under the default `core.quotePath=true`. That quoted string is not
+        # a path anything can open, the per-file `git hash-object` failed, and the digest
+        # recorded the constant `unreadable` - so a draft named in Vietnamese was invisible to
+        # this gate for its whole life. Every other fixture here is ASCII, which is exactly how
+        # that survived a review that had already found one fail-open in the same function.
+        for relative in ("bài-nháp.md", "thư mục/bài.css"):
+            with self.subTest(path=relative):
+                draft = self.root / relative
+                draft.parent.mkdir(parents=True, exist_ok=True)
+                draft.write_text("first\n", encoding="utf-8")
+                self.write_ledger()
+                draft.write_text("second\n", encoding="utf-8")
+                code, output = self.run_gate("-Strict")
+                self.assertEqual(code, 1, output)
+                self.assertNotIn("VERIFIED", output)
+                draft.unlink()
+
     def test_a_new_untracked_file_is_refused(self) -> None:
         self.write_ledger()
         (self.root / "notes.md").write_text("new\n", encoding="utf-8")

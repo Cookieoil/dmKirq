@@ -45,7 +45,10 @@ EXAMPLE_FILE_NAME = ".env.example"
 # `unknown` refused the write to the exact place the sandbox-first rule sends the work.
 SANDBOX_PATTERNS = (
     re.compile(r"^scp-sandbox-\d+\.wikidot\.com$"),
-    re.compile(r"^scp-?vn-?sandbox\d*\.wikidot\.com$"),
+    # The number is optional and may carry the same hyphen the EN family uses, because
+    # `scp-vn-sandbox-3` is the spelling a contributor reaches for after writing
+    # `scp-sandbox-3`. A trailing word (`scpvnsandboxevil`) is still not a sandbox.
+    re.compile(r"^scp-?vn-?sandbox(?:-?\d+)?\.wikidot\.com$"),
 )
 PRODUCTION_HOSTS = frozenset({"scp-vn.wikidot.com", "scp-wiki-vn.wikidot.com"})
 

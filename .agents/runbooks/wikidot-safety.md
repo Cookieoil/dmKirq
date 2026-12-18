@@ -22,7 +22,9 @@ all off - a typo must fail closed, and `tools/tests/test_wikidot_guard.py` asser
 Sandbox hosts need no opt-in, and there are two families of them: the EN
 `scp-sandbox-N.wikidot.com`, and the Vietnamese draft wikis, which are not named after it -
 `scpvnsandbox3.wikidot.com` (where `theme:sus` is developed), `scpvnsandbox.wikidot.com` and
-`scp-vn-sandbox.wikidot.com`. Any other host is `unknown`: reads pass, writes are refused.
+`scp-vn-sandbox.wikidot.com`. The number is optional and may carry the hyphen the EN family
+uses, so `scp-vn-sandbox-3.wikidot.com` is a sandbox too; a trailing word never is. Any other
+host is `unknown`: reads pass, writes are refused.
 
 That asymmetry is deliberate. A write to a *sandbox* is the point of a sandbox, so gating it
 adds friction with no safety; a write to the *live branch* is the one mistake nobody can

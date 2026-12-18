@@ -42,12 +42,50 @@ function Get-WorktreeDigest {
         (@(& git --no-pager @at diff --cached --no-color --no-ext-diff --binary 2>$null) -join "`n")
     )
 
-    $others = @(& git @at ls-files --others --exclude-standard 2>$null |
-        Where-Object { "$_".Trim() } | Sort-Object)
+    # `git ls-files` prints a non-ASCII path as a C-quoted escape - `"b\303\240i.md"` - under
+    # the default `core.quotePath=true`, and a quoted string is not a path anything can open,
+    # so every Vietnamese filename digested as the same constant and an edit inside one was
+    # invisible. Two separate switches have to be flipped: the quoting, and the encoding a
+    # native command's stdout is decoded with (the OEM code page on Windows, where `bài.md`
+    # arrives as `bÃ i.md`).
+    $restore = $null
+    if ($IsWindows -or $null -eq $IsWindows) {
+        # Undefined in Windows PowerShell 5.1, which only runs on Windows, so a null means
+        # Windows too - the rule in AGENTS.md (ask `$IsWindows`, never `$env:OS`) still decides.
+        try {
+            $restore = [Console]::OutputEncoding
+            [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false)
+        } catch {
+            # A host that refuses the encoding change is not a failed sweep; the loop below
+            # throws on a path it cannot read instead of pretending it read it.
+            $restore = $null
+        }
+    }
+    try {
+        $others = @(& git @at -c core.quotePath=false ls-files --others --exclude-standard 2>$null |
+            Where-Object { "$_".Trim() } | Sort-Object)
+    } finally {
+        if ($null -ne $restore) { [Console]::OutputEncoding = $restore }
+    }
+
     foreach ($relative in $others) {
-        $blob = & git @at hash-object -- "$relative" 2>$null
-        if ($LASTEXITCODE -ne 0 -or -not $blob) { $blob = 'unreadable' }
-        $chunks += ($relative + ' ' + ("$blob").Trim())
+        $full = if ($root) { Join-Path $root $relative } else { $relative }
+        # `Get-FileHash` reads the bytes on disk, so no round trip through a subprocess's argv
+        # can lose the file. A file it cannot read throws: an `unreadable` placeholder digests
+        # the same before and after an edit, which is the fail-open this function exists to
+        # remove. `-ErrorAction Stop` is what makes that true - the cmdlet's own failure is
+        # non-terminating, so without it the property read fails on a null and the message
+        # names the null rather than the file.
+        try {
+            $file = Get-FileHash -LiteralPath $full -Algorithm SHA256 -ErrorAction Stop
+            $hash = $file.Hash.ToLowerInvariant()
+        } catch {
+            throw (
+                'Get-WorktreeDigest: cannot hash untracked file "' +
+                $relative + '": ' + $_.Exception.Message
+            )
+        }
+        $chunks += ($relative + ' ' + $hash)
     }
 
     $text = ($chunks -join "`n")

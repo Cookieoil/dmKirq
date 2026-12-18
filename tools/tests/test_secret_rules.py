@@ -87,5 +87,47 @@ class SecretRuleTest(unittest.TestCase):
         self.assertEqual(code, 1, output)
 
 
+    def test_a_password_may_carry_the_other_quote(self) -> None:
+        # A single capture class that forbade both quote characters reported
+        # `PASS="don't-tell-anyone"` clean - the most ordinary password shape there is - and
+        # cut `PASS='say "hello"'` short at the inner double quote. One rule per quote style.
+        for sample in (
+            "WIKIDOT_PROD_PASS" + "=\"don't-tell-anyone\"\n",
+            "WIKIDOT_PROD_PASS" + "='say \"hello\"'\n",
+        ):
+            with self.subTest(sample=sample):
+                code, output = self.scan(sample)
+                self.assertEqual(code, 1, output)
+
+    def test_a_hash_inside_the_value_is_not_a_comment(self) -> None:
+        # `#` opens a comment only at the *start* of a value; banning it everywhere reported
+        # `PASS=ab#123456` clean.
+        code, output = self.scan("WIKIDOT_PROD_PASS" + "=ab#123456\n")
+        self.assertEqual(code, 1, output)
+
+    def test_the_qualifier_may_carry_a_digit_or_a_second_segment(self) -> None:
+        # The guard writes to `scpvnsandbox3`, so `SANDBOX3` and `VN_SANDBOX` are the names
+        # the next contributor reaches for - and neither matched a qualifier of `[a-z]{2,10}`
+        # applied at most once.
+        for name in ("WIKIDOT_SANDBOX3_PASS", "WIKIDOT_VN_SANDBOX_PASS"):
+            with self.subTest(name=name):
+                code, output = self.scan(name + "=RealLookingValue2024\n")
+                self.assertEqual(code, 1, output)
+
+    def test_a_widened_rule_does_not_fire_on_the_repository_own_code(self) -> None:
+        # Widening a rule is how a scan earns a reputation for noise, and a gate people do not
+        # trust is skipped. These are the shapes `tools/wikidot_guard.py` actually contains:
+        # a name in a frozenset, an env lookup, a placeholder, and an empty quoted value.
+        for sample in (
+            "KNOWN = {'WIKIDOT_SANDBOX_PASS', 'WIKIDOT_PROD_PASS'}\n",
+            'site = env.get("WIKIDOT_SANDBOX_PASS", "")\n',
+            "WIKIDOT_PROD_PASS" + "=<your-password>\n",
+            "WIKIDOT_PROD_PASS" + "=\"\"\n",
+        ):
+            with self.subTest(sample=sample):
+                code, output = self.scan(sample)
+                self.assertEqual(code, 0, output)
+
+
 if __name__ == "__main__":
     unittest.main()
